@@ -1,0 +1,26 @@
+name: cleanup
+# Every Monday: delete videos older than 10 days and squash history so the repo never grows.
+on:
+  schedule: [{ cron: '30 21 * * 0' }]   # Mon 03:00 IST
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: remove old videos
+        run: |
+          cutoff=$(date -u -d '10 days ago' +%Y-%m-%d)
+          for f in videos/*.mp4 videos/*.json; do
+            [ -e "$f" ] || continue
+            d=$(basename "$f" | cut -c1-10)
+            if [[ "$d" < "$cutoff" ]]; then echo "remove $f"; rm -f "$f"; fi
+          done
+      - name: squash history (one commit)
+        run: |
+          git config user.name "cleanup-bot"; git config user.email "cleanup-bot@users.noreply.github.com"
+          git checkout --orphan fresh
+          git add -A
+          git commit -m "media snapshot $(date -u +%F)"
+          git push --force origin fresh:main
